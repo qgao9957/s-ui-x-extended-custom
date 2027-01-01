@@ -262,6 +262,10 @@ Without a version argument the installer selects the latest release from the
 custom repository. To pin a specific tag, pass it as the argument, for example
 `sudo bash -s -- v1.1.2-custom`.
 
+The release ships static binaries for **linux/amd64 (x86_64)** and
+**linux/arm64 (aarch64)**. Older 32-bit ARM boards (armv7/armv6, e.g. some TV
+boxes) are not included yet; open an issue if you need them.
+
 After the upgrade, check the installed version and service state:
 
 ```sh
