@@ -1,0 +1,106 @@
+name: Sync upstream
+
+# Automatically merge updates from the upstream project into this fork while
+# keeping the local customizations (e.g. standard naive share links and the
+# Clash naive proxy mapping). A merge commit is created, so custom commits are
+# preserved. If upstream changes conflict with the custom patch, the run fails
+# and an issue is opened for manual resolution instead of force-overwriting.
+
+on:
+  schedule:
+    # Daily at 18:17 UTC (02:17 Asia/Shanghai), off the hourly peak.
+    - cron: "17 18 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  issues: write
+
+env:
+  UPSTREAM_REPO: deposist/s-ui-x-extended
+  UPSTREAM_BRANCH: s-ui-x-extended
+  TARGET_BRANCH: s-ui-x-extended
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Configure upstream
+        run: |
+          git remote remove upstream 2>/dev/null || true
+          git remote add upstream "https://github.com/${UPSTREAM_REPO}.git"
+          git fetch --no-tags upstream "${UPSTREAM_BRANCH}"
+
+      - name: Merge upstream
+        id: merge
+        run: |
+          git checkout "${TARGET_BRANCH}"
+          behind=$(git rev-list --count "HEAD..upstream/${UPSTREAM_BRANCH}")
+          echo "behind=${behind}"
+          if [ "${behind}" = "0" ]; then
+            echo "No upstream changes; already up to date."
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          if git merge --no-edit "upstream/${UPSTREAM_BRANCH}"; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          else
+            git merge --abort || true
+            echo "conflict=true" >> "$GITHUB_OUTPUT"
+            echo "Merge conflict detected; aborting and opening an issue."
+            exit 1
+          fi
+
+      - name: Push merge to fork
+        if: steps.merge.outputs.changed == 'true'
+        run: |
+          git push origin "HEAD:${TARGET_BRANCH}"
+
+      - name: Open issue on conflict
+        if: failure() && steps.merge.outputs.conflict == 'true'
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const title = '自动同步上游失败：合并冲突需要人工处理';
+            const body = [
+              `定时同步 \`${process.env.UPSTREAM_REPO}@${process.env.UPSTREAM_BRANCH}\` 到 \`${process.env.TARGET_BRANCH}\` 时出现合并冲突。`,
+              '',
+              '定制修改（naive 标准分享链接、Clash naive 节点）与上游改动落在了同一处，自动合并已中止，**没有覆盖任何本地修改**。',
+              '',
+              '请在本地处理：',
+              '```bash',
+              'git fetch upstream',
+              'git checkout s-ui-x-extended',
+              'git merge upstream/s-ui-x-extended',
+              '# 解决冲突后：',
+              'git add -A && git commit',
+              'git push origin s-ui-x-extended',
+              '```',
+              '',
+              `失败运行：${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`
+            ].join('\n');
+            const existing = await github.rest.issues.listForRepo({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              state: 'open',
+            });
+            if (existing.data.some((i) => i.title === title)) {
+              core.info('An open issue with the same title already exists; skipping.');
+              return;
+            }
+            await github.rest.issues.create({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              title,
+              body,
+            });
