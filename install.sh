@@ -17,6 +17,10 @@ SECRETBOX_ENV_FILE="${SECRETBOX_ENV_DIR}/secretbox.env"
 SECRETBOX_DROPIN_DIR="/etc/systemd/system/s-ui.service.d"
 SECRETBOX_DROPIN_FILE="${SECRETBOX_DROPIN_DIR}/10-secretbox-env.conf"
 
+# Release source for this customized build (owner/repo). Override with the
+# SUI_RELEASE_REPO environment variable when publishing to another fork.
+RELEASE_REPO="${SUI_RELEASE_REPO:-qgao9957/s-ui-x-extended-custom}"
+
 ask_language() {
     if [[ -n "${SUI_LANG}" ]]; then
         case "${SUI_LANG}" in
@@ -797,7 +801,7 @@ install_s-ui() {
     artifact_name="s-ui-linux-$(arch).tar.gz"
     latest_file="${INSTALL_STAGE}/latest.json"
     if [[ $# -eq 0 || -z "${1:-}" ]]; then
-        download_file 'https://api.github.com/repos/deposist/s-ui-x-extended/releases/latest' "${latest_file}" || {
+        download_file "https://api.github.com/repos/${RELEASE_REPO}/releases/latest" "${latest_file}" || {
             echo -e "${red}$(t rate_limited)${plain}"
             return 1
         }
@@ -811,7 +815,7 @@ install_s-ui() {
     fi
     [[ "${version}" =~ ^v[0-9]+[.][0-9]+[.][0-9]+(-[0-9A-Za-z]+([.-][0-9A-Za-z]+)*)?$ ]] || return 1
 
-    url="https://github.com/deposist/s-ui-x-extended/releases/download/${version}/${artifact_name}"
+    url="https://github.com/${RELEASE_REPO}/releases/download/${version}/${artifact_name}"
     archive_path="${INSTALL_STAGE}/${artifact_name}"
     checksum_path="${INSTALL_STAGE}/${artifact_name}.sha256"
     if ! download_file "${url}" "${archive_path}"; then
