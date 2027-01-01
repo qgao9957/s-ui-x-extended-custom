@@ -242,6 +242,19 @@ func (s *ClashService) ConvertToClashMeta(outbounds *[]map[string]interface{}, b
 			}
 		case "trojan":
 			proxy["password"] = obMap["password"]
+		case "naive":
+			// mihomo's naive outbound (>=1.19.36) terminates TLS itself and
+			// accepts only username/password/protocol/sni/ech-opts/ca; the
+			// common tls/alpn/skip-cert-verify keys are not part of its schema.
+			if username := asString(obMap["username"]); username != "" {
+				proxy["username"] = username
+			}
+			if password := asString(obMap["password"]); password != "" {
+				proxy["password"] = password
+			}
+			if quic, ok := obMap["quic"].(bool); ok && quic {
+				proxy["protocol"] = "quic"
+			}
 		case "socks", "http":
 			if t == "socks" {
 				proxy["type"] = "socks5"
@@ -306,11 +319,15 @@ func (s *ClashService) ConvertToClashMeta(outbounds *[]map[string]interface{}, b
 			}
 		}
 		if isTls {
-			proxy["tls"] = asBool(tls["enabled"])
+			// mihomo's naive outbound has its own TLS stack and no tls/alpn
+			// keys; only sni and ech-opts below apply to it.
+			if t != "naive" {
+				proxy["tls"] = asBool(tls["enabled"])
 
-			// ALPN if exists
-			if alpn, ok := tls["alpn"].([]interface{}); ok {
-				proxy["alpn"] = alpn
+				// ALPN if exists
+				if alpn, ok := tls["alpn"].([]interface{}); ok {
+					proxy["alpn"] = alpn
+				}
 			}
 
 			// Add reality if exists
@@ -339,7 +356,14 @@ func (s *ClashService) ConvertToClashMeta(outbounds *[]map[string]interface{}, b
 				}
 			}
 			if insecure, ok := tls["insecure"].(bool); ok && insecure {
-				proxy["skip-cert-verify"] = insecure
+				if t == "naive" {
+					// mihomo naive has no skip-cert-verify switch; it trusts the
+					// system root store or an explicit ca PEM. Warn rather than
+					// emit an unknown key that would be silently ignored.
+					logger.Warningf("subscription: naive node %q requests insecure TLS but mihomo naive only supports a custom ca; skip-cert-verify not emitted", asString(obMap["tag"]))
+				} else {
+					proxy["skip-cert-verify"] = insecure
+				}
 			}
 			// ech outbounds
 			if ech, ok := tls["ech"].(map[string]interface{}); ok && asBool(ech["enabled"]) {
