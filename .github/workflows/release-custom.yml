@@ -100,20 +100,54 @@ jobs:
         run: |
           set -euo pipefail
           cd dist
-          NOTES="Custom build of deposist/s-ui-x-extended: standard naive+https:// share links (single node and subscription) and Clash/Mihomo type: naive subscription nodes. Static linux amd64/arm64 binaries; install with the customized install.sh."
+
+          cat > release-notes.md <<'EOF'
+          ## S-UI-X Extended 定制版（Naive 标准分享链接）
+
+          基于 `deposist/s-ui-x-extended` 构建，包含：
+
+          - 标准 `naive+https://` 分享链接（单独节点与订阅）
+          - Clash/Mihomo 订阅包含 `type: naive` 节点（标准格式）
+          - 静态 Linux 二进制：amd64（x86_64）与 arm64（aarch64）
+
+          ### 一键安装（Linux x86_64 / arm64）
+
+          ```bash
+          curl -fLsS https://raw.githubusercontent.com/qgao9957/s-ui-x-extended-custom/s-ui-x-extended/install.sh | sudo bash
+          ```
+
+          指定版本：
+
+          ```bash
+          curl -fLsS https://raw.githubusercontent.com/qgao9957/s-ui-x-extended-custom/s-ui-x-extended/install.sh | sudo bash -s -- v1.1.2-custom
+          ```
+
+          安装后检查：
+
+          ```bash
+          /usr/local/s-ui/sui -v
+          systemctl is-active s-ui
+          ```
+
+          > 目前仅提供 amd64 / arm64 预编译包；armv7、armv6 等老架构（如部分电视盒子）暂不支持。
+          EOF
 
           if gh release view "${TAG}" --repo "${GITHUB_REPOSITORY}" >/dev/null 2>&1; then
-            echo "Release ${TAG} already exists; uploading assets."
+            echo "Release ${TAG} already exists; uploading assets and updating notes."
           else
             gh release create "${TAG}" --repo "${GITHUB_REPOSITORY}" \
               --target "${GITHUB_SHA}" \
               --title "s-ui ${TAG} (custom naive)" \
-              --notes "${NOTES}"
+              --notes-file release-notes.md
           fi
 
           gh release upload "${TAG}" --repo "${GITHUB_REPOSITORY}" --clobber \
             s-ui-linux-amd64.tar.gz s-ui-linux-amd64.tar.gz.sha256 \
             s-ui-linux-arm64.tar.gz s-ui-linux-arm64.tar.gz.sha256
+
+          # Always refresh the release notes so the install commands stay current.
+          gh release edit "${TAG}" --repo "${GITHUB_REPOSITORY}" \
+            --notes-file release-notes.md
 
           if [ "${MAKE_LATEST}" = "true" ]; then
             gh release edit "${TAG}" --repo "${GITHUB_REPOSITORY}" --latest
