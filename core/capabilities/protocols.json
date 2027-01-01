@@ -356,7 +356,7 @@
     {
       "type": "naive",
       "buildTag": "with_naive_outbound",
-      "clashDelivery": "unsupported"
+      "clashDelivery": "proxy"
     },
     {
       "type": "tor",
