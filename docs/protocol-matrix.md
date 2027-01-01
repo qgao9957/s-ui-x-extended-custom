@@ -49,7 +49,7 @@ Single source of truth: `core/capabilities/protocols.json`. Derived backend maps
 | failover | – | – | ✓ | – | – | – | – | – | – | – | all | selector | Panel-managed priority failover assembled as a core selector. Switches new connections only; existing sessions may break. |
 | wireguard | – | – | – | ✓ | – | – | – | – | – | with_wireguard | all | – | warp maps to a wireguard endpoint |
 | tailscale | – | – | – | ✓ | – | – | – | – | – | with_tailscale | all | – | — |
-| warp | – | – | – | ✓ | – | – | – | – | – | with_wireguard | all | – | — |
+| warp | – | – | – | ✓ | – | – | – | – | – | with_wireguard | all | – | warp maps to a wireguard endpoint |
 | vpn-server | – | – | – | ✓ | – | – | – | – | – | – | all | – | panel VPN server endpoint (core type vpn-server); assembled from server users |
 | vpn-client | – | – | – | ✓ | – | – | – | – | – | – | all | – | panel VPN client endpoint (core type vpn-client); assembled from the selected outbound |
 | openvpn-client | – | – | – | ✓ | – | – | – | – | – | with_openvpn | all | – | — |
