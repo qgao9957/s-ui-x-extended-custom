@@ -39,7 +39,7 @@ func GetOutbound(uri string, i int) (*map[string]interface{}, string, error) {
 		return socks(u, i)
 	case "http", "https":
 		return httpOut(u, i)
-	case "naive+https", "naive+quic", "http2":
+	case "naive", "naive+https", "naive+quic", "http2":
 		return parseNaiveLink(u, i)
 	default:
 		// Name the scheme: a silently-dropped link is indistinguishable from a
@@ -605,7 +605,7 @@ func parseNaiveLink(u *url.URL, i int) (*map[string]interface{}, string, error) 
 		if err != nil {
 			return nil, "", err
 		}
-	case "naive+https", "naive+quic":
+	case "naive", "naive+https", "naive+quic":
 		userinfo, err := requireURLUser(u)
 		if err != nil {
 			return nil, "", err

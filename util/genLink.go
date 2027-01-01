@@ -470,7 +470,10 @@ func naiveLink(
 	password, _ := userConfig["password"].(string)
 	username, _ := userConfig["username"].(string)
 
-	baseUri := "http2://"
+	// Standard NaiveProxy share URI (klzgrad/naiveproxy URI spec):
+	// naive+https://user:pass@host:port?params#remark with plain userinfo.
+	// The legacy http2://<base64(user:pass@host:port)> body is still accepted
+	// on import by parseNaiveLink for backward compatibility.
 	var links []string
 
 	for _, addr := range addrs {
@@ -498,8 +501,14 @@ func naiveLink(
 		}
 
 		port, _ := addr["server_port"].(float64)
-		encoded := toBase64([]byte(fmt.Sprintf("%s:%s@%s", username, password, net.JoinHostPort(shareHost(mapString(addr, "server")), strconv.FormatUint(uint64(port), 10)))))
-		links = append(links, addParams(baseUri+encoded, params, mapString(addr, "remark")))
+		links = append(links, shareURL(
+			"naive+https",
+			url.UserPassword(username, password),
+			mapString(addr, "server"),
+			port,
+			params,
+			mapString(addr, "remark"),
+		))
 	}
 	return links
 }
