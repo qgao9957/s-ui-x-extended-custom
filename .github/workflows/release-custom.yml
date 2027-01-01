@@ -120,5 +120,5 @@ jobs:
           fi
 
           gh release view "${TAG}" --repo "${GITHUB_REPOSITORY}" \
-            --json tagName,isLatest,assets \
-            --jq '{tag:.tagName, latest:.isLatest, assets:[.assets[].name]}'
+            --json tagName,isPrerelease,isDraft,assets \
+            --jq '{tag:.tagName, prerelease:.isPrerelease, draft:.isDraft, assets:[.assets[].name]}'
