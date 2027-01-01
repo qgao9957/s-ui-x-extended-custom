@@ -44,7 +44,7 @@ var linkSchemePrefixes = map[string][]string{
 	"http":        {"http://"},
 	"mixed":       {"socks5://", "http://"},
 	"shadowsocks": {"ss://"},
-	"naive":       {"http2://"},
+	"naive":       {"naive+https://"},
 	"hysteria":    {"hysteria://"},
 	"hysteria2":   {"hysteria2://"},
 	"anytls":      {"anytls://"},
@@ -90,12 +90,12 @@ func TestLinkGeneratorDeterministicPerProtocol(t *testing.T) {
 
 // TestLinkGeneratorSchemeAndParseable pins generation correctness: every link
 // uses the protocol's expected URI scheme and (for the URL-shaped schemes)
-// parses as a valid URL. vmess/ss/naive carry base64 payloads after the scheme
-// rather than a host, so only their scheme prefix is asserted.
+// parses as a valid URL. vmess/ss carry base64 payloads after the scheme rather
+// than a host, so only their scheme prefix is asserted.
 func TestLinkGeneratorSchemeAndParseable(t *testing.T) {
 	cfg := json.RawMessage(wellFormedClientConfig)
 	// Schemes whose body is a base64 blob (not a parseable URL authority).
-	opaque := map[string]bool{"vmess": true, "shadowsocks": true, "naive": true, "mixed": false}
+	opaque := map[string]bool{"vmess": true, "shadowsocks": true, "mixed": false}
 	for _, typ := range InboundTypeWithLink {
 		t.Run(typ, func(t *testing.T) {
 			links := LinkGenerator(cfg, wellFormedInbound(typ), "example.com")

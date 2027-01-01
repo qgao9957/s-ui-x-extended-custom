@@ -47,5 +47,5 @@ export const outboundGroupCapabilities: OutboundGroupCapability[] = [
   }
 ]
 export const providerTypes: string[] = ['inline', 'local', 'remote']
-export const clashUnsupportedInboundTypes: string[] = ['naive', 'shadowtls', 'mieru', 'sudoku', 'trusttunnel', 'ssh', 'snell', 'mtproxy']
+export const clashUnsupportedInboundTypes: string[] = ['shadowtls', 'mieru', 'sudoku', 'trusttunnel', 'ssh', 'snell', 'mtproxy']
 export const noLinkInboundTypes: string[] = ['shadowtls', 'mieru', 'sudoku', 'trusttunnel', 'ssh', 'snell']

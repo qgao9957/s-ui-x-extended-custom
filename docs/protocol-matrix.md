@@ -14,7 +14,7 @@ Single source of truth: `core/capabilities/protocols.json`. Derived backend maps
 | vmess | ✓ | ✓ | – | – | – | ✓ | ✓ | uri | proxy | – | all | – | — |
 | vless | ✓ | ✓ | – | – | – | ✓ | ✓ | uri | proxy | – | all | – | — |
 | trojan | ✓ | ✓ | – | – | – | ✓ | ✓ | uri | proxy | – | all | – | — |
-| naive | ✓ | ✓ | – | – | – | ✓ | ✓ | uri | unsupported | with_naive_outbound | all | – | — |
+| naive | ✓ | ✓ | – | – | – | ✓ | ✓ | uri | proxy | with_naive_outbound | all | – | — |
 | hysteria | ✓ | ✓ | – | – | – | ✓ | ✓ | uri | proxy | with_quic | all | – | — |
 | hysteria2 | ✓ | ✓ | – | – | – | ✓ | ✓ | uri | proxy | with_quic | all | – | — |
 | tuic | ✓ | ✓ | – | – | – | ✓ | ✓ | uri | proxy | with_quic | all | – | — |
@@ -49,7 +49,7 @@ Single source of truth: `core/capabilities/protocols.json`. Derived backend maps
 | failover | – | – | ✓ | – | – | – | – | – | – | – | all | selector | Panel-managed priority failover assembled as a core selector. Switches new connections only; existing sessions may break. |
 | wireguard | – | – | – | ✓ | – | – | – | – | – | with_wireguard | all | – | warp maps to a wireguard endpoint |
 | tailscale | – | – | – | ✓ | – | – | – | – | – | with_tailscale | all | – | — |
-| warp | – | – | – | ✓ | – | – | – | – | – | with_wireguard | all | – | warp maps to a wireguard endpoint |
+| warp | – | – | – | ✓ | – | – | – | – | – | with_wireguard | all | – | — |
 | vpn-server | – | – | – | ✓ | – | – | – | – | – | – | all | – | panel VPN server endpoint (core type vpn-server); assembled from server users |
 | vpn-client | – | – | – | ✓ | – | – | – | – | – | – | all | – | panel VPN client endpoint (core type vpn-client); assembled from the selected outbound |
 | openvpn-client | – | – | – | ✓ | – | – | – | – | – | with_openvpn | all | – | — |
