@@ -1,0 +1,124 @@
+name: Release Custom Build
+
+# Builds static linux binaries (amd64 + arm64) containing the Naive share-link
+# and Clash subscription customizations, then publishes them as a GitHub
+# Release consumed by the customized install.sh.
+#
+# Trigger: Actions tab -> "Release Custom Build" -> Run workflow on the
+# s-ui-x-extended branch. The tag must match install.sh's version regex,
+# e.g. v1.1.2-custom.
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to publish (e.g. v1.1.2-custom)"
+        required: true
+        default: "v1.1.2-custom"
+        type: string
+      make_latest:
+        description: "Mark this release as latest (install.sh uses /releases/latest without a version)"
+        required: false
+        default: true
+        type: boolean
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Build and publish custom release
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "25"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Build frontend
+        working-directory: frontend
+        run: |
+          set -euo pipefail
+          npm ci --no-audit --no-fund
+          npm run build
+
+      - name: Embed frontend into web/html
+        run: |
+          set -euo pipefail
+          rm -rf web/html
+          mkdir -p web/html
+          cp -R frontend/dist/. web/html/
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Build static binaries and packages
+        env:
+          TAGS: with_quic,with_grpc,with_utls,with_acme,with_gvisor,badlinkname,tfogo_checklinkname0,with_tailscale,with_dhcp,with_wireguard,with_masque,with_mtproxy,with_openvpn,with_sudoku,with_trusttunnel,with_call,with_oomkiller,with_cloudflared,with_profiler,with_manager,with_usbip
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          for plat in amd64 arm64; do
+            echo "== building linux/${plat} =="
+            GOARCH="${plat}" GOOS=linux CGO_ENABLED=0 \
+              go build -trimpath \
+                -ldflags "-s -w -checklinkname=0 -X github.com/deposist/s-ui-x-extended/config.ArtifactPlatform=${plat}" \
+                -tags "${TAGS}" -o "dist/sui-${plat}" .
+
+            # install.sh expects a top-level s-ui/ directory containing exactly
+            # sui, s-ui.sh and s-ui.service (see verify_staged_tree).
+            rm -rf dist/s-ui
+            mkdir -p dist/s-ui
+            cp "dist/sui-${plat}" dist/s-ui/sui
+            cp s-ui.service dist/s-ui/s-ui.service
+            cp s-ui.sh dist/s-ui/s-ui.sh
+            chmod 755 dist/s-ui/sui dist/s-ui/s-ui.sh
+
+            tar -C dist -czf "dist/s-ui-linux-${plat}.tar.gz" s-ui
+            ( cd dist && sha256sum "s-ui-linux-${plat}.tar.gz" > "s-ui-linux-${plat}.tar.gz.sha256" )
+
+            echo "== archive members for ${plat} =="
+            tar -tzf "dist/s-ui-linux-${plat}.tar.gz"
+          done
+          ls -la dist
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ inputs.tag }}
+          MAKE_LATEST: ${{ inputs.make_latest }}
+        run: |
+          set -euo pipefail
+          cd dist
+          NOTES="Custom build of deposist/s-ui-x-extended: standard naive+https:// share links (single node and subscription) and Clash/Mihomo type: naive subscription nodes. Static linux amd64/arm64 binaries; install with the customized install.sh."
+
+          if gh release view "${TAG}" --repo "${GITHUB_REPOSITORY}" >/dev/null 2>&1; then
+            echo "Release ${TAG} already exists; uploading assets."
+          else
+            gh release create "${TAG}" --repo "${GITHUB_REPOSITORY}" \
+              --target "${GITHUB_SHA}" \
+              --title "s-ui ${TAG} (custom naive)" \
+              --notes "${NOTES}"
+          fi
+
+          gh release upload "${TAG}" --repo "${GITHUB_REPOSITORY}" --clobber \
+            s-ui-linux-amd64.tar.gz s-ui-linux-amd64.tar.gz.sha256 \
+            s-ui-linux-arm64.tar.gz s-ui-linux-arm64.tar.gz.sha256
+
+          if [ "${MAKE_LATEST}" = "true" ]; then
+            gh release edit "${TAG}" --repo "${GITHUB_REPOSITORY}" --latest
+          fi
+
+          gh release view "${TAG}" --repo "${GITHUB_REPOSITORY}" \
+            --json tagName,isLatest,assets \
+            --jq '{tag:.tagName, latest:.isLatest, assets:[.assets[].name]}'
