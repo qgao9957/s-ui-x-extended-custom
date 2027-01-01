@@ -248,13 +248,19 @@ and tokens. Database migrations run on the first start after an upgrade.
 
 Back up the database first. If your panels are paired, back up and upgrade both servers. See [what changed since 1.1.1 and how to roll back](docs/releases/v1.1.2.md).
 
-### Install or upgrade to stable v1.1.2 on Linux
+### Install or upgrade the customized build on Linux
+
+This fork adds standard `naive+https://` share links and Clash/Mihomo
+`type: naive` subscription output. The one-line installer downloads the
+matching static release asset from `qgao9957/s-ui-x-extended-custom`:
 
 ```sh
-curl -fLsS https://raw.githubusercontent.com/deposist/s-ui-x-extended/v1.1.2/install.sh | sudo bash -s -- v1.1.2
+curl -fLsS https://raw.githubusercontent.com/qgao9957/s-ui-x-extended-custom/s-ui-x-extended/install.sh | sudo bash
 ```
 
-Pass `v1.1.2` explicitly. Without a version argument the installer selects the latest stable release on GitHub, regardless of the tag in the script URL.
+Without a version argument the installer selects the latest release from the
+custom repository. To pin a specific tag, pass it as the argument, for example
+`sudo bash -s -- v1.1.2-custom`.
 
 After the upgrade, check the installed version and service state:
 
@@ -268,10 +274,10 @@ The first command should report the selected version. The second should print `a
 ### Install from a local clone
 
 ```sh
-git clone --branch v1.1.2 --depth 1 \
-  https://github.com/deposist/s-ui-x-extended.git
-cd s-ui-x-extended
-sudo bash install.sh v1.1.2
+git clone --branch s-ui-x-extended --depth 1 \
+  https://github.com/qgao9957/s-ui-x-extended-custom.git
+cd s-ui-x-extended-custom
+sudo bash install.sh
 ```
 
 ### Windows
