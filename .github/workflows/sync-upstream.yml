@@ -15,6 +15,7 @@ on:
 permissions:
   contents: write
   issues: write
+  actions: write
 
 env:
   UPSTREAM_REPO: deposist/s-ui-x-extended
@@ -65,6 +66,23 @@ jobs:
         if: steps.merge.outputs.changed == 'true'
         run: |
           git push origin "HEAD:${TARGET_BRANCH}"
+
+      - name: Trigger custom release build
+        if: steps.merge.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          echo "Upstream changes merged and pushed; dispatching Release Custom Build."
+          # workflow_dispatch is one of the events that GITHUB_TOKEN is allowed
+          # to trigger, so no PAT is required. The release workflow rebuilds the
+          # static binaries and updates the rolling v1.1.2-custom release.
+          gh workflow run release-custom.yml \
+            --repo "${GITHUB_REPOSITORY}" \
+            --ref "${TARGET_BRANCH}" \
+            -f tag="v1.1.2-custom" \
+            -f make_latest=true
+          echo "Release workflow dispatched. Track it under Actions -> Release Custom Build."
 
       - name: Open issue on conflict
         if: failure() && steps.merge.outputs.conflict == 'true'
