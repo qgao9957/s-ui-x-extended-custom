@@ -1,20 +1,21 @@
 name: Release Custom Build
 
-# Builds static linux binaries (amd64 + arm64) containing the Naive share-link
-# and Clash subscription customizations, then publishes them as a GitHub
-# Release consumed by the customized install.sh.
+# Builds a static linux/amd64 binary (CGO + musl, so the mattn/go-sqlite3
+# driver works and the result runs on older glibc hosts such as Ubuntu 20.04)
+# containing the Naive share-link and Clash subscription customizations,
+# then publishes it as a GitHub Release consumed by install.sh.
 #
 # Trigger: Actions tab -> "Release Custom Build" -> Run workflow on the
 # s-ui-x-extended branch. The tag must match install.sh's version regex,
-# e.g. v1.1.2-custom.
+# e.g. v1.1.2-custom2.
 
 on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Release tag to publish (e.g. v1.1.2-custom)"
+        description: "Release tag to publish (e.g. v1.1.2-custom2)"
         required: true
-        default: "v1.1.2-custom"
+        default: "v1.1.2-custom2"
         type: string
       make_latest:
         description: "Mark this release as latest (install.sh uses /releases/latest without a version)"
@@ -62,34 +63,42 @@ jobs:
           go-version-file: go.mod
           cache: true
 
-      - name: Build static binaries and packages
+      - name: Install musl toolchain (CGO static)
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends musl-tools
+          musl-gcc --version
+
+      - name: Build static CGO binary and package (amd64)
         env:
           TAGS: with_quic,with_grpc,with_utls,with_acme,with_gvisor,badlinkname,tfogo_checklinkname0,with_tailscale,with_dhcp,with_wireguard,with_masque,with_mtproxy,with_openvpn,with_sudoku,with_trusttunnel,with_call,with_oomkiller,with_cloudflared,with_profiler,with_manager,with_usbip
         run: |
           set -euo pipefail
           mkdir -p dist
-          for plat in amd64 arm64; do
-            echo "== building linux/${plat} =="
-            GOARCH="${plat}" GOOS=linux CGO_ENABLED=0 \
-              go build -trimpath \
-                -ldflags "-s -w -checklinkname=0 -X github.com/deposist/s-ui-x-extended/config.ArtifactPlatform=${plat}" \
-                -tags "${TAGS}" -o "dist/sui-${plat}" .
+          plat=amd64
+          echo "== building linux/${plat} (CGO_ENABLED=1, musl static) =="
+          CGO_ENABLED=1 GOOS=linux GOARCH=amd64 CC=musl-gcc \
+            go build -trimpath \
+              -ldflags "-s -w -checklinkname=0 -linkmode external -extldflags '-static' -X github.com/deposist/s-ui-x-extended/config.ArtifactPlatform=${plat}" \
+              -tags "${TAGS}" -o "dist/sui-${plat}" .
+          file "dist/sui-${plat}"
+          ldd "dist/sui-${plat}" 2>&1 || echo "static binary confirmed"
 
-            # install.sh expects a top-level s-ui/ directory containing exactly
-            # sui, s-ui.sh and s-ui.service (see verify_staged_tree).
-            rm -rf dist/s-ui
-            mkdir -p dist/s-ui
-            cp "dist/sui-${plat}" dist/s-ui/sui
-            cp s-ui.service dist/s-ui/s-ui.service
-            cp s-ui.sh dist/s-ui/s-ui.sh
-            chmod 755 dist/s-ui/sui dist/s-ui/s-ui.sh
+          # install.sh expects a top-level s-ui/ directory containing exactly
+          # sui, s-ui.sh and s-ui.service (see verify_staged_tree).
+          rm -rf dist/s-ui
+          mkdir -p dist/s-ui
+          cp "dist/sui-${plat}" dist/s-ui/sui
+          cp s-ui.service dist/s-ui/s-ui.service
+          cp s-ui.sh dist/s-ui/s-ui.sh
+          chmod 755 dist/s-ui/sui dist/s-ui/s-ui.sh
 
-            tar -C dist -czf "dist/s-ui-linux-${plat}.tar.gz" s-ui
-            ( cd dist && sha256sum "s-ui-linux-${plat}.tar.gz" > "s-ui-linux-${plat}.tar.gz.sha256" )
+          tar -C dist -czf "dist/s-ui-linux-${plat}.tar.gz" s-ui
+          ( cd dist && sha256sum "s-ui-linux-${plat}.tar.gz" > "s-ui-linux-${plat}.tar.gz.sha256" )
 
-            echo "== archive members for ${plat} =="
-            tar -tzf "dist/s-ui-linux-${plat}.tar.gz"
-          done
+          echo "== archive members for ${plat} =="
+          tar -tzf "dist/s-ui-linux-${plat}.tar.gz"
           ls -la dist
 
       - name: Publish GitHub Release
@@ -102,24 +111,27 @@ jobs:
           cd dist
 
           cat > release-notes.md <<'EOF'
-          ## S-UI-X Extended 定制版（Naive 标准分享链接）
+          ## S-UI-X Extended 定制版（Naive 标准分享链接 · 修复数据库初始化）
 
           基于 `deposist/s-ui-x-extended` 构建，包含：
 
           - 标准 `naive+https://` 分享链接（单独节点与订阅）
           - Clash/Mihomo 订阅包含 `type: naive` 节点（标准格式）
-          - 静态 Linux 二进制：amd64（x86_64）与 arm64（aarch64）
+          - **改用 CGO + musl 静态编译，修复 `go-sqlite3 requires cgo ... This is a stub` 导致菜单初始化/写库失败的问题**
+          - 当前提供 linux/amd64（x86_64）；arm64 稍后补充
 
-          ### 一键安装（Linux x86_64 / arm64）
+          ### 一键安装（GitHub 可直连时，必须指定版本）
 
           ```bash
-          curl -fLsS https://raw.githubusercontent.com/qgao9957/s-ui-x-extended-custom/s-ui-x-extended/install.sh | sudo bash
+          curl -fLsS https://raw.githubusercontent.com/qgao9957/s-ui-x-extended-custom/s-ui-x-extended/install.sh -o /tmp/sui-install.sh
+          sudo bash /tmp/sui-install.sh v1.1.2-custom2
           ```
 
-          指定版本：
+          ### GitHub 主站 / Release 域名不通时（国内服务器，走加速镜像）
 
           ```bash
-          curl -fLsS https://raw.githubusercontent.com/qgao9957/s-ui-x-extended-custom/s-ui-x-extended/install.sh | sudo bash -s -- v1.1.2-custom
+          curl -fLsS https://raw.githubusercontent.com/qgao9957/s-ui-x-extended-custom/s-ui-x-extended/install.sh -o /tmp/sui-install.sh
+          sudo bash -c 'SUI_DOWNLOAD_BASE="https://gh-proxy.com/https://github.com" bash /tmp/sui-install.sh v1.1.2-custom2'
           ```
 
           安装后检查：
@@ -129,7 +141,7 @@ jobs:
           systemctl is-active s-ui
           ```
 
-          > 目前仅提供 amd64 / arm64 预编译包；armv7、armv6 等老架构（如部分电视盒子）暂不支持。
+          > 注意：请显式指定版本号；不带版本时脚本会访问 api.github.com 查询最新版，部分网络无法访问。
           EOF
 
           if gh release view "${TAG}" --repo "${GITHUB_REPOSITORY}" >/dev/null 2>&1; then
@@ -137,13 +149,12 @@ jobs:
           else
             gh release create "${TAG}" --repo "${GITHUB_REPOSITORY}" \
               --target "${GITHUB_SHA}" \
-              --title "s-ui ${TAG} (custom naive)" \
+              --title "s-ui ${TAG} (custom naive, cgo)" \
               --notes-file release-notes.md
           fi
 
           gh release upload "${TAG}" --repo "${GITHUB_REPOSITORY}" --clobber \
-            s-ui-linux-amd64.tar.gz s-ui-linux-amd64.tar.gz.sha256 \
-            s-ui-linux-arm64.tar.gz s-ui-linux-arm64.tar.gz.sha256
+            s-ui-linux-amd64.tar.gz s-ui-linux-amd64.tar.gz.sha256
 
           # Always refresh the release notes so the install commands stay current.
           gh release edit "${TAG}" --repo "${GITHUB_REPOSITORY}" \
