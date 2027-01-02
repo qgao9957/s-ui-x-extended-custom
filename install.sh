@@ -21,6 +21,13 @@ SECRETBOX_DROPIN_FILE="${SECRETBOX_DROPIN_DIR}/10-secretbox-env.conf"
 # SUI_RELEASE_REPO environment variable when publishing to another fork.
 RELEASE_REPO="${SUI_RELEASE_REPO:-qgao9957/s-ui-x-extended-custom}"
 
+# Base URL for release asset downloads. Defaults to direct GitHub; when
+# github.com / release-assets.githubusercontent.com is unreachable, point it
+# at a GitHub mirror prefix, e.g.
+#   SUI_DOWNLOAD_BASE="https://ghproxy.net/https://github.com"
+DOWNLOAD_BASE="${SUI_DOWNLOAD_BASE:-https://github.com}"
+DOWNLOAD_BASE="${DOWNLOAD_BASE%/}"
+
 ask_language() {
     if [[ -n "${SUI_LANG}" ]]; then
         case "${SUI_LANG}" in
@@ -815,7 +822,7 @@ install_s-ui() {
     fi
     [[ "${version}" =~ ^v[0-9]+[.][0-9]+[.][0-9]+(-[0-9A-Za-z]+([.-][0-9A-Za-z]+)*)?$ ]] || return 1
 
-    url="https://github.com/${RELEASE_REPO}/releases/download/${version}/${artifact_name}"
+    url="${DOWNLOAD_BASE}/${RELEASE_REPO}/releases/download/${version}/${artifact_name}"
     archive_path="${INSTALL_STAGE}/${artifact_name}"
     checksum_path="${INSTALL_STAGE}/${artifact_name}.sha256"
     if ! download_file "${url}" "${archive_path}"; then
